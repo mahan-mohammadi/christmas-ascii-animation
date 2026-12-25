@@ -1,0 +1,18 @@
+name: christmas-anim-c
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+maintainer: Maintainer <maintainer@example.com>
+description: C99 unicolor ASCII Christmas animation with SDL2 RGB GUI, presets, and Jingle Bells audio.
+license: MIT
+
+contents:
+  - src: dist/christmas-anim-c
+    dst: /usr/bin/christmas-anim-c
+    file_info:
+      mode: 0755
+
+overrides:
+  apk:
+    depends:
+      - sdl2

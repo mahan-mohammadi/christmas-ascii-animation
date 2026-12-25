@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "christmas-ascii-animator"
+version = "1.0.0"
+description = "Unified C and Python unicolor ASCII Christmas animation with full RGB customization, presets, minimal GUI, and Jingle Bells audio."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[project.scripts]
+christmas-anim-py = "christmas_anim:main"
+
+[tool.setuptools]
+py-modules = ["christmas_anim"]

@@ -1,0 +1,23 @@
+name: christmas-anim-c
+arch: amd64
+platform: windows
+version: ${VERSION}
+maintainer: Maintainer <maintainer@example.com>
+description: C99 unicolor ASCII Christmas animation with SDL2 RGB GUI, presets, and Jingle Bells audio.
+license: MIT
+
+contents:
+  - src: dist/windows-c/christmas-anim-c.exe
+    dst: /christmas-anim-c.exe
+  - src: dist/windows-c/SDL2.dll
+    dst: /SDL2.dll
+  - src: README.md
+    dst: /README.md
+
+msi:
+  product_name: Christmas ASCII Animator (C)
+  manufacturer: Christmas ASCII Animator
+  environment:
+    - name: PATH
+      value: "[INSTALLFOLDER]"
+      mode: append

@@ -1,0 +1,22 @@
+name: christmas-anim-py
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+maintainer: Maintainer <maintainer@example.com>
+description: Python unicolor ASCII Christmas animation with Tkinter RGB GUI, presets, and Jingle Bells audio.
+license: MIT
+
+contents:
+  - src: dist/christmas-anim-py
+    dst: /usr/bin/christmas-anim-py
+    file_info:
+      mode: 0755
+  - src: christmas_anim.py
+    dst: /usr/lib/christmas-anim-py/christmas_anim.py
+    file_info:
+      mode: 0644
+
+overrides:
+  apk:
+    depends:
+      - python3

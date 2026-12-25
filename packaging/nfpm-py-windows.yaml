@@ -1,0 +1,21 @@
+name: christmas-anim-py
+arch: amd64
+platform: windows
+version: ${VERSION}
+maintainer: Maintainer <maintainer@example.com>
+description: Python unicolor ASCII Christmas animation with Tkinter RGB GUI, presets, and Jingle Bells audio.
+license: MIT
+
+contents:
+  - src: dist/windows-py/christmas-anim-py.exe
+    dst: /christmas-anim-py.exe
+  - src: README.md
+    dst: /README.md
+
+msi:
+  product_name: Christmas ASCII Animator (Python)
+  manufacturer: Christmas ASCII Animator
+  environment:
+    - name: PATH
+      value: "[INSTALLFOLDER]"
+      mode: append
