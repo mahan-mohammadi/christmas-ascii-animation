@@ -1,0 +1,240 @@
+name: Build, Test, and Release All OS Packages
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+
+env:
+  APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '1.0.0' }}
+
+jobs:
+  linux-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Install Linux build and minimal GUI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libsdl2-dev python3-tk
+
+      - name: Build and test C binary
+        run: |
+          mkdir -p dist out
+          make USE_SDL2=1
+          ./christmas-anim-c --test
+          ./christmas-anim-c --color blue --r 20 --g 140 --b 255 --no-sound --fast --export-wav jingle_c.wav
+          test -s jingle_c.wav
+          cp christmas-anim-c dist/christmas-anim-c
+
+      - name: Test and freeze Python binary
+        run: |
+          python -m unittest discover -s tests -v
+          pip install pyinstaller
+          pyinstaller --onefile --name christmas-anim-py christmas_anim.py
+          ./dist/christmas-anim-py --color 20,140,255 --no-sound --fast
+
+      - name: Package C and Python for Debian, Fedora/RHEL, Arch, and Tarball
+        env:
+          ARCH: amd64
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          VERSION="${APP_VERSION#v}"
+          export VERSION
+          nfpm package -f packaging/nfpm-c-linux.yaml -p deb -t out/
+          nfpm package -f packaging/nfpm-c-linux.yaml -p rpm -t out/
+          nfpm package -f packaging/nfpm-c-linux.yaml -p archlinux -t out/
+          nfpm package -f packaging/nfpm-py-linux.yaml -p deb -t out/
+          nfpm package -f packaging/nfpm-py-linux.yaml -p rpm -t out/
+          nfpm package -f packaging/nfpm-py-linux.yaml -p archlinux -t out/
+          tar -czf "out/christmas-anim-c-${VERSION}-linux-amd64.tar.gz" -C dist christmas-anim-c
+          tar -czf "out/christmas-anim-py-${VERSION}-linux-amd64.tar.gz" -C dist christmas-anim-py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-linux
+          path: out/*
+
+  alpine-packages:
+    runs-on: ubuntu-latest
+    container: alpine:3.21
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Alpine toolchain and SDL2
+        run: apk add --no-cache build-base pkgconf sdl2-dev go python3
+
+      - name: Build musl C binary and package Alpine apk for C and Python
+        env:
+          ARCH: amd64
+        run: |
+          mkdir -p dist out
+          cc -O2 -Wall -Wextra -Werror -std=c99 -DUSE_SDL2=1 $(pkg-config --cflags sdl2) christmas_anim.c -o dist/christmas-anim-c $(pkg-config --libs sdl2) -lm
+          ./dist/christmas-anim-c --test
+          printf '#!/bin/sh\nexec python3 /usr/lib/christmas-anim-py/christmas_anim.py "$@"\n' > dist/christmas-anim-py
+          chmod +x dist/christmas-anim-py
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          export PATH="$HOME/go/bin:$PATH"
+          VERSION="${APP_VERSION#v}"
+          export VERSION
+          nfpm package -f packaging/nfpm-c-alpine.yaml -p apk -t out/
+          nfpm package -f packaging/nfpm-py-alpine.yaml -p apk -t out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-alpine
+          path: out/*
+
+  macos-packages:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install SDL2
+        run: brew install sdl2 pkg-config
+
+      - name: Build and test C binary
+        run: |
+          mkdir -p dist out pkgroot-c/usr/local/bin pkgroot-py/usr/local/bin
+          make USE_SDL2=1
+          ./christmas-anim-c --test
+          cp christmas-anim-c dist/christmas-anim-c
+          cp christmas-anim-c pkgroot-c/usr/local/bin/christmas-anim-c
+
+      - name: Test and freeze Python binary
+        run: |
+          python -m unittest discover -s tests -v
+          pip install pyinstaller
+          pyinstaller --onefile --name christmas-anim-py christmas_anim.py
+          ./dist/christmas-anim-py --color blue --no-sound --fast
+          cp dist/christmas-anim-py pkgroot-py/usr/local/bin/christmas-anim-py
+
+      - name: Package C and Python as macOS pkg, dmg, and tarball
+        run: |
+          VERSION="${APP_VERSION#v}"
+          ARCH="$(uname -m)"
+          pkgbuild --root pkgroot-c --identifier com.christmas.ascii.animator.c --version "${VERSION}" "out/christmas-anim-c-${VERSION}-macos-${ARCH}.pkg"
+          pkgbuild --root pkgroot-py --identifier com.christmas.ascii.animator.py --version "${VERSION}" "out/christmas-anim-py-${VERSION}-macos-${ARCH}.pkg"
+          mkdir -p dmgroot-c dmgroot-py
+          cp dist/christmas-anim-c README.md dmgroot-c/
+          cp dist/christmas-anim-py README.md dmgroot-py/
+          hdiutil create -volname "ChristmasAnimC" -srcfolder dmgroot-c -ov -format UDZO "out/christmas-anim-c-${VERSION}-macos-${ARCH}.dmg"
+          hdiutil create -volname "ChristmasAnimPy" -srcfolder dmgroot-py -ov -format UDZO "out/christmas-anim-py-${VERSION}-macos-${ARCH}.dmg"
+          tar -czf "out/christmas-anim-c-${VERSION}-macos-${ARCH}.tar.gz" -C dist christmas-anim-c
+          tar -czf "out/christmas-anim-py-${VERSION}-macos-${ARCH}.tar.gz" -C dist christmas-anim-py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-macos
+          path: out/*
+
+  windows-packages:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-SDL2
+
+      - name: Build and test C binary with SDL2
+        shell: msys2 {0}
+        run: |
+          mkdir -p dist/windows-c dist/windows-py out
+          gcc -O2 -Wall -Wextra -Werror -std=c99 -DUSE_SDL2=1 $(pkg-config --cflags sdl2) christmas_anim.c -o dist/windows-c/christmas-anim-c.exe $(pkg-config --libs sdl2) -lm -lwinmm
+          cp /ucrt64/bin/SDL2.dll dist/windows-c/SDL2.dll
+          ./dist/windows-c/christmas-anim-c.exe --test
+
+      - name: Test and freeze Python binary
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -v
+          pip install pyinstaller
+          pyinstaller --onefile --name christmas-anim-py --distpath dist/windows-py christmas_anim.py
+          .\dist\windows-py\christmas-anim-py.exe --color blue --no-sound --fast
+
+      - name: Package C and Python as Windows msi and zip
+        shell: pwsh
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          $ver = $env:APP_VERSION -replace '^v', ''
+          $env:VERSION = $ver
+          nfpm package -f packaging/nfpm-c-windows.yaml -p msi -t out/
+          nfpm package -f packaging/nfpm-py-windows.yaml -p msi -t out/
+          Compress-Archive -Path dist/windows-c/*, README.md -DestinationPath "out/christmas-anim-c-$ver-windows-amd64.zip"
+          Compress-Archive -Path dist/windows-py/*, README.md -DestinationPath "out/christmas-anim-py-$ver-windows-amd64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-windows
+          path: out/*
+
+  python-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Python wheel and sdist
+        run: |
+          pip install build
+          python -m build --outdir out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-python-wheel
+          path: out/*
+
+  release:
+    needs:
+      - linux-packages
+      - alpine-packages
+      - macos-packages
+      - windows-packages
+      - python-wheel
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
