@@ -69,35 +69,6 @@ jobs:
           name: packages-linux
           path: out/*
 
-  alpine-packages:
-    runs-on: ubuntu-latest
-    container: alpine:3.21
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Alpine toolchain and SDL2
-        run: apk add --no-cache build-base pkgconf sdl2-dev go python3
-
-      - name: Build musl C binary and package Alpine apk for C and Python
-        env:
-          ARCH: amd64
-        run: |
-          mkdir -p dist out
-          cc -O2 -Wall -Wextra -Werror -std=c99 -DUSE_SDL2=1 $(pkg-config --cflags sdl2) christmas_anim.c -o dist/christmas-anim-c $(pkg-config --libs sdl2) -lm
-          ./dist/christmas-anim-c --test
-          printf '#!/bin/sh\nexec python3 /usr/lib/christmas-anim-py/christmas_anim.py "$@"\n' > dist/christmas-anim-py
-          chmod +x dist/christmas-anim-py
-          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
-          export PATH="$HOME/go/bin:$PATH"
-          VERSION="${APP_VERSION#v}"
-          export VERSION
-          nfpm package -f packaging/nfpm-c-alpine.yaml -p apk -t out/
-          nfpm package -f packaging/nfpm-py-alpine.yaml -p apk -t out/
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: packages-alpine
-          path: out/*
 
   macos-packages:
     runs-on: macos-latest
