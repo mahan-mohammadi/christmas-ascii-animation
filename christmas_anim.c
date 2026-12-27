@@ -19,7 +19,12 @@
 #include <io.h>
 #include <windows.h>
 #include <mmsystem.h>
+
+
+#ifdef _MSC_VER
 #pragma comment(lib, "winmm.lib")
+#endif
+
 #ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
 #define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
 #endif
