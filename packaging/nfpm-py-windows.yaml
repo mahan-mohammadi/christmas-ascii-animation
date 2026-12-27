@@ -15,7 +15,3 @@ contents:
 msi:
   product_name: Christmas ASCII Animator (Python)
   manufacturer: Christmas ASCII Animator
-  environment:
-    - name: PATH
-      value: "[INSTALLFOLDER]"
-      mode: append
