@@ -193,7 +193,6 @@ jobs:
   release:
     needs:
       - linux-packages
-      - alpine-packages
       - macos-packages
       - windows-packages
       - python-wheel
