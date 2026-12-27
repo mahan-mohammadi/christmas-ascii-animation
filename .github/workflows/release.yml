@@ -190,21 +190,85 @@ jobs:
           name: packages-python-wheel
           path: out/*
 
+
   release:
     needs:
       - linux-packages
       - macos-packages
       - windows-packages
       - python-wheel
-    if: startsWith(github.ref, 'refs/tags/v')
+
+    if: |
+      always() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      (
+        needs.linux-packages.result == 'success' ||
+        needs.macos-packages.result == 'success' ||
+        needs.windows-packages.result == 'success' ||
+        needs.python-wheel.result == 'success'
+      )
+
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Download Linux packages
+        if: needs.linux-packages.result == 'success'
+        uses: actions/download-artifact@v4
         with:
+          name: packages-linux
           path: release-assets
-          merge-multiple: true
+
+      - name: Download macOS packages
+        if: needs.macos-packages.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: packages-macos
+          path: release-assets
+
+      - name: Download Windows packages
+        if: needs.windows-packages.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: packages-windows
+          path: release-assets
+
+      - name: Download Python wheel
+        if: needs.python-wheel.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: packages-python-wheel
+          path: release-assets
+
+      - name: Verify release assets
+        run: |
+          if ! find release-assets -type f -print -quit | grep -q .; then
+            echo "No release assets were downloaded."
+            exit 1
+          fi
+
+      - name: Generate release status
+        env:
+          LINUX_RESULT: ${{ needs.linux-packages.result }}
+          MACOS_RESULT: ${{ needs.macos-packages.result }}
+          WINDOWS_RESULT: ${{ needs.windows-packages.result }}
+          PYTHON_RESULT: ${{ needs.python-wheel.result }}
+        run: |
+          {
+            echo "## Package build results"
+            echo
+            echo "| Platform | Result |"
+            echo "|---|---|"
+            echo "| Linux | $LINUX_RESULT |"
+            echo "| macOS | $MACOS_RESULT |"
+            echo "| Windows | $WINDOWS_RESULT |"
+            echo "| Python wheel | $PYTHON_RESULT |"
+            echo
+            echo "Only successfully built packages are attached."
+          } > release-notes.md
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: release-assets/*
+          body_path: release-notes.md
+          fail_on_unmatched_files: true
