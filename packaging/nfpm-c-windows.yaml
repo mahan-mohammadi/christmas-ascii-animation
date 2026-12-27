@@ -17,3 +17,5 @@ contents:
 msi:
   product_name: Christmas ASCII Animator (C)
   manufacturer: Christmas ASCII Animator
+  file_versions:
+      /christmas-anim-c.exe: ""

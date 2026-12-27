@@ -15,3 +15,5 @@ contents:
 msi:
   product_name: Christmas ASCII Animator (Python)
   manufacturer: Christmas ASCII Animator
+  file_versions:
+      /christmas-anim-py.exe: ""
